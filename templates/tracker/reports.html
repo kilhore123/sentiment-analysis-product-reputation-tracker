@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Reports | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">EXPORT &amp; SHARE</p>
+    <h1>Reports</h1>
+    <p class="page-subtitle">Create a printable sentiment summary for a product or your whole workspace.</p>
+  </div>
+</section>
+
+<section class="panel report-filter-panel">
+  <form method="get" class="report-filters">
+    {% for field in form %}
+      <div class="form-field report-filter-field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <button class="button button-primary report-apply" type="submit">Generate report</button>
+  </form>
+</section>
+
+{% if report_ready %}
+<section class="panel report-panel" id="report">
+  <div class="panel-heading report-heading">
+    <div><p class="eyebrow">SENTIMENT SUMMARY</p><h2>{% if report_filters.product %}{{ report_filters.product.name }}{% else %}All products{% endif %}</h2></div>
+    <div class="report-actions">
+      <a class="button button-secondary" href="{% url 'report_export' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Download CSV <span aria-hidden="true">↓</span></a>
+      <button class="button button-primary" type="button" onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </div>
+  <p class="report-date-range">
+    {% if report_filters.start_date %}From {{ report_filters.start_date|date:"M j, Y" }}{% else %}All dates{% endif %}
+    {% if report_filters.end_date %} to {{ report_filters.end_date|date:"M j, Y" }}{% endif %}
+  </p>
+  <div class="report-metrics">
+    <div><span>Total reviews</span><strong>{{ summary.total|default:0 }}</strong></div>
+    <div><span>Reputation / 100</span><strong>{{ summary.reputation_score|default_if_none:"—" }}</strong></div>
+    <div><span>Average polarity</span><strong>{% if summary.average > 0 %}+{% endif %}{{ summary.average|default:0|floatformat:3 }}</strong></div>
+    <div><span>Positive</span><strong class="positive-text">{{ summary.positive|default:0 }}</strong></div>
+    <div><span>Neutral</span><strong class="neutral-text">{{ summary.neutral|default:0 }}</strong></div>
+    <div><span>Negative</span><strong class="negative-text">{{ summary.negative|default:0 }}</strong></div>
+  </div>
+  {% if summary.total %}
+    <h3 class="report-section-title">Recent feedback</h3>
+    <div class="report-table-wrap">
+      <table class="comparison-table">
+        <thead><tr><th>Product</th><th>Review</th><th>Sentiment</th><th>Polarity</th><th>Date</th></tr></thead>
+        <tbody>
+          {% for review in recent_reviews %}
+            <tr>
+              <td>{{ review.product.name }}</td>
+              <td>{{ review.text|truncatechars:180 }}</td>
+              <td><span class="sentiment-badge badge-{{ review.label|lower }}">{{ review.label }}</span></td>
+              <td>{% if review.sentiment_result.polarity_score > 0 %}+{% endif %}{{ review.sentiment_result.polarity_score|floatformat:2 }}</td>
+              <td>{{ review.created_at|date:"M j, Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if summary.total > 10 %}<p class="comparison-note">Showing the latest 10 reviews in this printable summary. CSV export includes all filtered reviews.</p>{% endif %}
+  {% else %}
+    <div class="empty-state report-empty"><strong>No reviews in this report</strong><p>Change the selected product or date range, or analyze a product first.</p></div>
+  {% endif %}
+  <form method="post" action="{% url 'report_save' %}" class="save-report-form">
+    {% csrf_token %}
+    {% if report_filters.product %}<input type="hidden" name="product" value="{{ report_filters.product.pk }}">{% endif %}
+    {% if report_filters.start_date %}<input type="hidden" name="start_date" value="{{ report_filters.start_date|date:'Y-m-d' }}">{% endif %}
+    {% if report_filters.end_date %}<input type="hidden" name="end_date" value="{{ report_filters.end_date|date:'Y-m-d' }}">{% endif %}
+    <button class="button button-secondary" type="submit">Save report snapshot</button>
+    {% if summary.flag_reason %}<span class="report-flag-note">Flagged: {{ summary.flag_reason }}</span>{% endif %}
+  </form>
+</section>
+{% endif %}
+
+<section class="panel report-history-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">SAVED SNAPSHOTS</p><h2>Report history</h2></div>
+    <span class="count-pill">Latest 10</span>
+  </div>
+  <div class="report-table-wrap">
+    <table class="comparison-table">
+      <thead><tr><th>Report</th><th>Created</th><th>Reviews</th><th>Reputation</th><th>Sentiment</th><th>Flag</th></tr></thead>
+      <tbody>
+        {% for report in saved_reports %}
+          <tr>
+            <th>{% if report.product %}{{ report.product.name }}{% else %}All products{% endif %}</th>
+            <td>{{ report.created_at|date:"M j, Y · g:i A" }}</td>
+            <td>{{ report.total_reviews }}</td>
+            <td>{{ report.final_score|default_if_none:"—" }}</td>
+            <td>{{ report.positive_count }} / {{ report.neutral_count }} / {{ report.negative_count }}</td>
+            <td>{% if report.is_flagged %}<span class="request-status status-in_progress">{{ report.flag_reason }}</span>{% else %}<span class="request-status status-resolved">Clear</span>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="table-empty" colspan="6">Saved report snapshots will appear here.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Admin overview | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">SITE MANAGEMENT</p>
+    <h1>Administrator overview</h1>
+    <p class="page-subtitle">Monitor accounts, product analyses, review data, and user support requests.</p>
+  </div>
+  <a class="button button-primary" href="{% url 'admin:index' %}">Open Django admin <span aria-hidden="true">↗</span></a>
+</section>
+
+<section class="metric-grid admin-metrics" aria-label="Site totals">
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-violet">♙</span><span class="metric-caption">ACCOUNTS</span></div>
+    <p class="metric-value">{{ user_total }}</p><p class="metric-label">Registered users</p>
+    <a class="admin-metric-link" href="{% url 'admin:auth_user_changelist' %}">Manage users →</a>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-blue">◇</span><span class="metric-caption">CATALOG</span></div>
+    <p class="metric-value">{{ product_total }}</p><p class="metric-label">Products analyzed</p>
+    <a class="admin-metric-link" href="{% url 'admin:tracker_product_changelist' %}">Manage products →</a>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-green">▤</span><span class="metric-caption">FEEDBACK</span></div>
+    <p class="metric-value">{{ review_summary.total }}</p><p class="metric-label">Reviews · avg. polarity {{ review_summary.average }}</p>
+    <a class="admin-metric-link" href="{% url 'admin:tracker_review_changelist' %}">Manage reviews →</a>
+  </article>
+  <article class="metric-card{% if open_support_total %} admin-attention-card{% endif %}">
+    <div class="metric-top"><span class="metric-icon icon-amber">✉</span><span class="metric-caption">SUPPORT</span></div>
+    <p class="metric-value">{{ open_support_total }}</p><p class="metric-label">Open of {{ support_total }} support requests</p>
+    <a class="admin-metric-link" href="{% url 'admin:tracker_supportrequest_changelist' %}">Open support inbox →</a>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-blue">⌁</span><span class="metric-caption">SOURCES</span></div>
+    <p class="metric-value">{{ active_source_total }}<span class="value-unit">/{{ data_source_total }}</span></p><p class="metric-label">Active collection sources</p>
+    <a class="admin-metric-link" href="{% url 'admin:tracker_datasource_changelist' %}">Manage sources →</a>
+  </article>
+  <article class="metric-card{% if flagged_report_total %} admin-attention-card{% endif %}">
+    <div class="metric-top"><span class="metric-icon icon-rose">!</span><span class="metric-caption">ANOMALIES</span></div>
+    <p class="metric-value">{{ flagged_report_total }}</p><p class="metric-label">Flagged report snapshots</p>
+    <a class="admin-metric-link" href="{% url 'admin:tracker_generatedreport_changelist' %}?is_flagged__exact=1">Review flags →</a>
+  </article>
+</section>
+
+<section class="admin-sentiment-strip" aria-label="Review sentiment totals">
+  <span>Sentiment across all reviews</span>
+  <strong class="positive-text">{{ review_summary.positive }} positive</strong>
+  <strong class="neutral-text">{{ review_summary.neutral }} neutral</strong>
+  <strong class="negative-text">{{ review_summary.negative }} negative</strong>
+</section>
+
+<div class="admin-content-grid">
+  <section class="panel admin-table-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent support requests</h2></div>
+      <a class="panel-heading-link" href="{% url 'admin:tracker_supportrequest_changelist' %}">View all →</a>
+    </div>
+    <div class="admin-activity-list">
+      {% for ticket in recent_support_requests %}
+        <div class="admin-activity-row support-admin-row">
+          <span class="support-avatar">{{ ticket.user.username|first|upper }}</span>
+          <span class="admin-activity-copy">
+            <strong><a href="{% url 'admin:tracker_supportrequest_change' ticket.pk %}">{{ ticket.subject }}</a></strong>
+            <small>{{ ticket.user.username }} · {{ ticket.get_category_display }} · {{ ticket.created_at|date:"M j, Y" }}</small>
+          </span>
+          <form method="post" action="{% url 'admin_support_status' ticket.pk %}" class="support-status-form">
+            {% csrf_token %}
+            <label class="visually-hidden" for="support-status-{{ ticket.pk }}">Status for {{ ticket.subject }}</label>
+            <select id="support-status-{{ ticket.pk }}" name="status">
+              {% for value, label in support_status_choices %}
+                <option value="{{ value }}"{% if ticket.status == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="button button-secondary">Save</button>
+          </form>
+        </div>
+      {% empty %}
+        <div class="admin-empty">No support requests have been submitted.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel admin-table-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">PRODUCT CATALOG</p><h2>Recently analyzed</h2></div>
+      <a class="panel-heading-link" href="{% url 'admin:tracker_product_changelist' %}">Manage →</a>
+    </div>
+    <div class="admin-activity-list">
+      {% for product in recent_products %}
+        <div class="admin-activity-row">
+          <span class="product-avatar">{{ product.name|first|upper }}</span>
+          <span class="admin-activity-copy">
+            <strong><a href="{% url 'dashboard' product.pk %}">{{ product.name }}</a></strong>
+            <small>Owner: {{ product.user.username }} · {{ product.review_count }} review{{ product.review_count|pluralize }}</small>
+          </span>
+          <a class="admin-open-link" href="{% url 'admin:tracker_product_change' product.pk %}" aria-label="Manage {{ product.name }}">↗</a>
+        </div>
+      {% empty %}
+        <div class="admin-empty">No products have been analyzed yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<div class="admin-content-grid admin-operations-grid">
+  <section class="panel admin-table-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">DAILY INGESTION</p><h2>Collection health</h2></div>
+      <a class="panel-heading-link" href="{% url 'admin:tracker_datasource_changelist' %}">Manage →</a>
+    </div>
+    <div class="admin-activity-list">
+      {% for source in recent_sources %}
+        <div class="admin-activity-row">
+          <span class="source-method-icon">↻</span>
+          <span class="admin-activity-copy">
+            <strong><a href="{% url 'admin:tracker_datasource_change' source.pk %}">{{ source.source_name }}</a></strong>
+            <small>{{ source.get_source_type_display }} · {{ source.last_review_count }} new · {{ source.get_last_status_display }}{% if source.last_run_at %} · {{ source.last_run_at|date:"M j, g:i A" }}{% endif %}</small>
+          </span>
+        </div>
+      {% empty %}
+        <div class="admin-empty">No data sources have been configured.</div>
+      {% endfor %}
+    </div>
+    <form method="post" action="{% url 'run_daily_collection' %}" class="admin-action-form">
+      {% csrf_token %}<button class="button button-primary" type="submit">Run demo collection now</button>
+      <small>Processes the bundled synthetic feed; duplicate entries are skipped.</small>
+    </form>
+  </section>
+
+  <section class="panel admin-table-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">CLASSIFIER</p><h2>Model validation &amp; retraining</h2></div>
+    </div>
+    <div class="model-metric-row">
+      <div><span>Cross-validation accuracy</span><strong>{% widthratio training_metrics.accuracy 1 100 %}%</strong></div>
+      <div><span>Macro F1</span><strong>{% widthratio training_metrics.macro_f1 1 100 %}%</strong></div>
+      <div><span>Validation</span><strong>{{ training_metrics.folds }} folds · {{ training_metrics.dataset_size }} reviews</strong></div>
+    </div>
+    <p class="comparison-note">Metrics use stratified cross-validation on synthetic demo data; they are illustrative and not evidence of production accuracy.</p>
+    <form method="post" action="{% url 'retrain_sentiment_model' %}" class="admin-action-form">
+      {% csrf_token %}<button class="button button-secondary" type="submit">Retrain demo classifier</button>
+      <small>Retraining runs against the versioned demo dataset.</small>
+    </form>
+    <p class="comparison-note">JWT token endpoint: <code>POST /api/token/</code>. Use the access token with <code>Authorization: Bearer</code>.</p>
+  </section>
+</div>
+
+<section class="panel admin-table-panel admin-flags-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">MODERATION QUEUE</p><h2>Flagged anomalies</h2></div>
+    <a class="panel-heading-link" href="{% url 'admin:tracker_generatedreport_changelist' %}">Review all →</a>
+  </div>
+  <div class="admin-activity-list">
+    {% for report in recent_flagged_reports %}
+      <div class="admin-activity-row">
+        <span class="support-avatar">!</span>
+        <span class="admin-activity-copy">
+          <strong>{% if report.product %}{{ report.product.name }}{% else %}All products{% endif %}</strong>
+          <small>{{ report.user.username }} · Score {{ report.final_score|default_if_none:"—" }} · {{ report.flag_reason }} · {{ report.created_at|date:"M j, Y" }}</small>
+        </span>
+        <a class="admin-open-link" href="{% url 'admin:tracker_generatedreport_change' report.pk %}">Review ↗</a>
+      </div>
+    {% empty %}
+      <div class="admin-empty">No report snapshots are currently flagged. Save a report to evaluate its reputation.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel admin-users-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">USER DASHBOARD</p><h2>Recent accounts</h2></div>
+    <a class="panel-heading-link" href="{% url 'admin:auth_user_changelist' %}">Manage all accounts →</a>
+  </div>
+  <div class="admin-user-table-wrap">
+    <table class="comparison-table admin-user-table">
+      <thead><tr><th>User</th><th>Joined</th><th>Products</th><th>Reviews</th><th>Account</th><th></th></tr></thead>
+      <tbody>
+        {% for account in recent_users %}
+          <tr>
+            <th>
+              <span class="admin-user-name">{{ account.username }}</span>
+              {% if account.email %}<small class="admin-user-email">{{ account.email }}</small>{% endif %}
+            </th>
+            <td>{{ account.date_joined|date:"M j, Y" }}</td>
+            <td>{{ account.product_count }}</td>
+            <td>{{ account.review_count }}</td>
+            <td>
+              {% if not account.is_active %}<span class="request-status status-in_progress">Inactive</span>
+              {% elif account.is_superuser %}<span class="request-status status-resolved">Administrator</span>
+              {% else %}<span class="request-status">Active</span>{% endif %}
+            </td>
+            <td><a class="admin-open-link" href="{% url 'admin:auth_user_change' account.pk %}" aria-label="Manage {{ account.username }}">Manage ↗</a></td>
+          </tr>
+        {% empty %}
+          <tr><td class="table-empty" colspan="6">No user accounts have been created.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel admin-guidance">
+  <div class="panel-heading">
+    <div><p class="eyebrow">ADMIN RESPONSIBILITIES</p><h2>What to manage here</h2></div>
+  </div>
+  <div class="admin-guidance-grid">
+    <div><strong>Accounts</strong><p>Review user accounts and staff permissions. Grant staff access only to trusted administrators.</p></div>
+    <div><strong>Products &amp; reviews</strong><p>Search, review, correct, or remove records when requested. Product deletion also removes its reviews.</p></div>
+    <div><strong>Support requests</strong><p>Review questions and complaints, then update each ticket’s status in the support inbox.</p></div>
+    <div><strong>Alert preferences</strong><p>Inspect a user’s saved negative-review threshold if helping with their alert settings.</p></div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Help &amp; support | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">WE’RE HERE TO HELP</p>
+    <h1>Help &amp; support</h1>
+    <p class="page-subtitle">Ask a question, report a problem, or send us a complaint.</p>
+  </div>
+</section>
+
+<div class="support-layout">
+  <section class="panel support-form-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">CONTACT THE PROJECT TEAM</p><h2>Submit a request</h2></div>
+      <span class="heading-sparkle" aria-hidden="true">?</span>
+    </div>
+    <p class="section-description">Your request is saved for the project administrator to review. Don’t include passwords or sensitive personal information.</p>
+    <form method="post" class="support-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="form-field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button class="button button-primary submit-button" type="submit">Send request <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+
+  <section class="panel support-info">
+    <p class="eyebrow">QUICK HELP</p>
+    <h2>Before sending a request</h2>
+    <div class="help-tip"><span>01</span><p>For a scraping problem, try pasting reviews or uploading a CSV from <a href="{% url 'sources' %}">Sources</a>.</p></div>
+    <div class="help-tip"><span>02</span><p>For an account or project issue, tell us what page you were using and what happened.</p></div>
+    <div class="help-tip"><span>03</span><p>Requests are visible to the project administrator in the Django admin panel. This demo does not send email notifications.</p></div>
+    <a class="support-admin-link" href="{% url 'admin:index' %}">Administrator? Open the admin panel <span aria-hidden="true">↗</span></a>
+  </section>
+</div>
+
+<section class="panel request-history">
+  <div class="panel-heading">
+    <div><p class="eyebrow">YOUR SUBMISSIONS</p><h2>Recent requests</h2></div>
+    <span class="count-pill">Latest 10</span>
+  </div>
+  {% for support_request in support_requests %}
+    <article class="request-row">
+      <div class="request-copy">
+        <strong>{{ support_request.subject }}</strong>
+        <p>{{ support_request.get_category_display }} · {{ support_request.created_at|date:"M j, Y · g:i A" }}</p>
+      </div>
+      <span class="request-status status-{{ support_request.status }}">{{ support_request.get_status_display }}</span>
+    </article>
+  {% empty %}
+    <p class="no-requests">You haven’t submitted a support request yet.</p>
+  {% endfor %}
+</section>
+{% endblock %}

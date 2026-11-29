@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Sources &amp; imports | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">DATA COLLECTION</p>
+    <h1>Sources &amp; imports</h1>
+    <p class="page-subtitle">Bring in review data and keep track of where product feedback came from.</p>
+  </div>
+</section>
+<div class="inline-notice">
+  The included review feed and training examples are synthetic demo data, not live marketplace feedback.
+  Run <code>python manage.py collect_daily_reviews</code> to process the bundled feed; repeated runs do not duplicate reviews.
+</div>
+
+<div class="sources-layout">
+  <section class="panel import-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">BULK IMPORT</p><h2>Import reviews from CSV</h2></div>
+      <span class="heading-sparkle" aria-hidden="true">↑</span>
+    </div>
+    <p class="section-description">Upload a UTF-8 CSV with a <code>review</code> or <code>text</code> column. Every row will be analyzed and added to a new product.</p>
+    <form method="post" enctype="multipart/form-data" class="import-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="form-field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button class="button button-primary submit-button" type="submit">Import &amp; analyze <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+
+  <section class="panel source-guide">
+    <p class="eyebrow">SUPPORTED INPUTS</p>
+    <h2>One place for your feedback</h2>
+    <div class="source-method"><span class="source-method-icon">↗</span><div><strong>Public review page</strong><p>Scrape a supported page from the product analysis form. Site layouts and access rules vary.</p></div></div>
+    <div class="source-method"><span class="source-method-icon">✎</span><div><strong>Pasted reviews</strong><p>Paste customer feedback directly when scraping isn’t available.</p></div></div>
+    <div class="source-method"><span class="source-method-icon">⇧</span><div><strong>CSV file</strong><p>Import up to 500 reviews per file; use a <code>review</code> or <code>text</code> column.</p></div></div>
+    <div class="source-caution">Only import reviews you have permission to use. Check each source’s terms before collecting data.</div>
+  </section>
+</div>
+
+<section class="panel source-history">
+  <div class="panel-heading">
+    <div><p class="eyebrow">INGESTION SOURCES</p><h2>Source status</h2></div>
+    <span class="count-pill">Latest 12</span>
+  </div>
+  <div class="source-table-wrap">
+    <table class="comparison-table source-table">
+      <thead><tr><th>Source</th><th>Type</th><th>Active</th><th>Last run</th><th>Status</th><th>New reviews</th></tr></thead>
+      <tbody>
+        {% for source in data_sources %}
+          <tr>
+            <th>{{ source.source_name }}</th>
+            <td>{{ source.get_source_type_display }}</td>
+            <td>{% if source.is_active %}Yes{% else %}No{% endif %}</td>
+            <td>{% if source.last_run_at %}{{ source.last_run_at|date:"M j, Y · g:i A" }}{% else %}Not run{% endif %}</td>
+            <td>{{ source.get_last_status_display }}{% if source.last_error %}<small class="field-error">{{ source.last_error|truncatechars:100 }}</small>{% endif %}</td>
+            <td>{{ source.last_review_count }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="table-empty">No collection sources have run yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel source-history">
+  <div class="panel-heading">
+    <div><p class="eyebrow">COLLECTION HISTORY</p><h2>Recent product sources</h2></div>
+    <span class="count-pill">Latest 12</span>
+  </div>
+  <div class="source-table-wrap">
+    <table class="comparison-table source-table">
+      <thead><tr><th>Product</th><th>Source URL</th><th>Reviews</th><th>Scraped</th><th>Pasted</th><th>CSV</th></tr></thead>
+      <tbody>
+        {% for product in products %}
+          <tr>
+            <th><a href="{% url 'dashboard' product.pk %}">{{ product.name }}</a></th>
+            <td>{% if product.url %}<a href="{{ product.url }}" target="_blank" rel="noopener noreferrer" class="source-url">{{ product.url|truncatechars:45 }}</a>{% else %}<span class="muted-copy">Manual input</span>{% endif %}</td>
+            <td>{{ product.total_reviews }}</td>
+            <td>{{ product.scraped_reviews }}</td>
+            <td>{{ product.pasted_reviews }}</td>
+            <td>{{ product.csv_reviews }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="table-empty">No product sources yet. Analyze a product or import your first CSV.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

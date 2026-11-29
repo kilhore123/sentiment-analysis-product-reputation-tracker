@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} insights | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<div class="crumb-row">
+  <a class="back-link" href="{% url 'search' %}"><span aria-hidden="true">←</span> All products</a>
+  <span class="crumb-date">Analyzed {{ product.created_at|date:"M j, Y" }}</span>
+</div>
+<section class="product-hero">
+  <div class="product-title-wrap">
+    <span class="large-product-avatar">{{ product.name|first|upper }}</span>
+    <div>
+      <p class="eyebrow">PRODUCT OVERVIEW</p>
+      <h1>{{ product.name }}</h1>
+      <p class="page-subtitle">Customer sentiment at a glance</p>
+    </div>
+  </div>
+  <div class="hero-actions">
+    <a class="button button-secondary" href="{% url 'topics' product.pk %}">Topics &amp; insights</a>
+    {% if product.url %}<a class="button button-secondary" href="{{ product.url }}" target="_blank" rel="noopener noreferrer">View source <span aria-hidden="true">↗</span></a>{% endif %}
+    <a class="button button-secondary" href="{% url 'export' product.pk %}"><span aria-hidden="true">↓</span> Export CSV</a>
+    <form method="post" action="{% url 'delete' product.pk %}" onsubmit="return confirm('Delete this product and all its reviews?')">
+      {% csrf_token %}<button class="button button-danger" type="submit">Delete</button>
+    </form>
+  </div>
+</section>
+
+<section class="metric-grid product-metrics" aria-label="Product sentiment summary">
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-blue">▤</span><span class="metric-caption">FEEDBACK</span></div>
+    <p class="metric-value">{{ data.total }}</p><p class="metric-label">Reviews analyzed</p>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-green">↗</span><span class="metric-caption">POSITIVE</span></div>
+    <p class="metric-value">{{ data.positive_rate }}<span class="value-unit">%</span></p><p class="metric-label">Positive sentiment</p>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-violet">◉</span><span class="metric-caption">POLARITY</span></div>
+    <p class="metric-value">{{ data.reputation_score|default_if_none:"—" }}</p><p class="metric-label">Reputation score <span class="metric-hint">0 to 100</span></p>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-rose">!</span><span class="metric-caption">NEEDS ATTENTION</span></div>
+    <p class="metric-value">{{ data.counts.2 }}</p><p class="metric-label">Negative reviews</p>
+  </article>
+</section>
+<p class="comparison-note reputation-formula-note">
+  Reputation uses a recency-weighted mean of review polarity, mapped to 0–100 with a 90-day half-life.
+  The classifier is trained on synthetic demonstration data; its sample metrics do not represent real-world accuracy.
+</p>
+
+<section class="chart-grid">
+  <article class="panel chart-panel">
+    <div class="panel-heading chart-heading">
+      <div><p class="eyebrow">SENTIMENT MIX</p><h2>How customers feel</h2></div>
+      <span class="chart-total">{{ data.total }} total</span>
+    </div>
+    {% if data.total %}
+      <div class="sentiment-chart-wrap"><canvas id="sentiment-chart" role="img" aria-label="Doughnut chart showing positive, neutral and negative reviews"></canvas></div>
+      <div class="sentiment-legend">
+        {% for item in data.breakdown %}
+          <div class="legend-item">
+            <span class="legend-dot dot-{{ item.label|lower }}"></span>
+            <span class="legend-name">{{ item.label }}</span>
+            <strong>{{ item.count }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="chart-empty">Sentiment results will appear here after reviews are analyzed.</div>
+    {% endif %}
+  </article>
+  <article class="panel chart-panel">
+    <div class="panel-heading chart-heading">
+      <div><p class="eyebrow">LAST 7 DAYS</p><h2>Sentiment over time</h2></div>
+      <span class="chart-total">Daily reviews</span>
+    </div>
+    {% if data.total %}
+      <div class="trend-chart-wrap"><canvas id="trend-chart" role="img" aria-label="Line chart showing daily sentiment over the last seven days"></canvas></div>
+      <div class="chart-key">
+        <span><i class="legend-dot dot-positive"></i> Positive</span>
+        <span><i class="legend-dot dot-neutral"></i> Neutral</span>
+        <span><i class="legend-dot dot-negative"></i> Negative</span>
+      </div>
+    {% else %}
+      <div class="chart-empty">Your daily review activity will appear here.</div>
+    {% endif %}
+  </article>
+  <article class="panel chart-panel distribution-panel">
+    <div class="panel-heading chart-heading">
+      <div><p class="eyebrow">POLARITY RANGE</p><h2>Review score distribution</h2></div>
+      <span class="chart-total">−1 negative · +1 positive</span>
+    </div>
+    {% if data.total %}
+      <div class="distribution-chart-wrap"><canvas id="distribution-chart" role="img" aria-label="Bar chart showing the distribution of review polarity scores"></canvas></div>
+    {% else %}
+      <div class="chart-empty">Polarity scores will appear here after reviews are analyzed.</div>
+    {% endif %}
+  </article>
+</section>
+
+<section class="panel reviews-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">VOICE OF THE CUSTOMER</p><h2>Recent reviews</h2></div>
+    <span class="count-pill">{{ data.total }} review{{ data.total|pluralize }}</span>
+  </div>
+  {% for review in reviews %}
+    <article class="review-row">
+      <span class="review-bullet bullet-{% if review.label == 'Positive' %}positive{% elif review.label == 'Negative' %}negative{% else %}neutral{% endif %}"></span>
+      <div class="review-copy">
+        <p>{{ review.text|truncatechars:280 }}</p>
+        <span>{{ review.created_at|date:"M j, Y · g:i A" }} · {{ review.source|title }} review</span>
+      </div>
+      <div class="review-result">
+        <span class="sentiment-badge badge-{{ review.label|lower }}">{{ review.label }}</span>
+        <small>{% if review.sentiment_result.polarity_score > 0 %}+{% endif %}{{ review.sentiment_result.polarity_score|floatformat:2 }} · {{ review.sentiment_result.confidence_pct|floatformat:1 }}% confidence</small>
+      </div>
+    </article>
+  {% empty %}
+    <div class="empty-reviews">No reviews were saved for this product.</div>
+  {% endfor %}
+</section>
+
+{{ data|json_script:"chart-data" }}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const dashboardData = JSON.parse(document.getElementById("chart-data").textContent);
+  const chartFont = { family: "Inter, ui-sans-serif, system-ui, sans-serif" };
+  const chartColors = { positive: "#18a77a", neutral: "#e9ab37", negative: "#e56b72" };
+  const noLegend = { display: false };
+  const axisColor = document.documentElement.dataset.theme === "dark" ? "#a0afbd" : "#8995a5";
+  const gridColor = document.documentElement.dataset.theme === "dark" ? "#34414f" : "#edf1f4";
+  if (dashboardData.total) {
+    new Chart(document.getElementById("sentiment-chart"), {
+      type: "doughnut",
+      data: {
+        labels: dashboardData.labels,
+        datasets: [{
+          data: dashboardData.counts,
+          backgroundColor: [chartColors.positive, chartColors.neutral, chartColors.negative],
+          borderWidth: 0,
+          hoverOffset: 5,
+          borderRadius: 4,
+          spacing: 3
+        }]
+      },
+      options: {
+        cutout: "72%",
+        maintainAspectRatio: false,
+        plugins: {
+          legend: noLegend,
+          tooltip: { titleFont: chartFont, bodyFont: chartFont, padding: 12 }
+        }
+      }
+    });
+    new Chart(document.getElementById("trend-chart"), {
+      type: "line",
+      data: {
+        labels: dashboardData.timeline_labels,
+        datasets: [
+          { label: "Positive", data: dashboardData.timeline.positive, borderColor: chartColors.positive, backgroundColor: chartColors.positive, tension: 0.38, pointRadius: 3, pointHoverRadius: 5 },
+          { label: "Neutral", data: dashboardData.timeline.neutral, borderColor: chartColors.neutral, backgroundColor: chartColors.neutral, tension: 0.38, pointRadius: 3, pointHoverRadius: 5 },
+          { label: "Negative", data: dashboardData.timeline.negative, borderColor: chartColors.negative, backgroundColor: chartColors.negative, tension: 0.38, pointRadius: 3, pointHoverRadius: 5 }
+        ]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: noLegend, tooltip: { titleFont: chartFont, bodyFont: chartFont, padding: 12 } },
+        scales: {
+          x: { grid: { display: false }, border: { display: false }, ticks: { color: axisColor, font: { ...chartFont, size: 11 } } },
+          y: { beginAtZero: true, border: { display: false, dash: [3, 4] }, grid: { color: gridColor }, ticks: { precision: 0, color: axisColor, font: { ...chartFont, size: 11 } } }
+        }
+      }
+    });
+    new Chart(document.getElementById("distribution-chart"), {
+      type: "bar",
+      data: {
+        labels: dashboardData.bin_labels,
+        datasets: [{ label: "Reviews", data: dashboardData.bins, backgroundColor: ["#e56b72", "#f0a0a4", "#e9ab37", "#79cdb1", "#18a77a"], borderRadius: 7, maxBarThickness: 54 }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: noLegend, tooltip: { titleFont: chartFont, bodyFont: chartFont, padding: 12 } },
+        scales: {
+          x: { grid: { display: false }, border: { display: false }, ticks: { color: axisColor, font: { ...chartFont, size: 11 }, maxRotation: 0, minRotation: 0 } },
+          y: { beginAtZero: true, border: { display: false, dash: [3, 4] }, grid: { color: gridColor }, ticks: { precision: 0, color: axisColor, font: { ...chartFont, size: 11 } } }
+        }
+      }
+    });
+  }
+  const syncChartTheme = () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    Object.values(Chart.instances).forEach(chart => {
+      Object.values(chart.options.scales || {}).forEach(scale => {
+        if (scale.ticks) scale.ticks.color = dark ? "#a0afbd" : "#8995a5";
+        if (scale.grid && scale.grid.display !== false) scale.grid.color = dark ? "#34414f" : "#edf1f4";
+        if (scale.border) scale.border.color = dark ? "#34414f" : "#edf1f4";
+      });
+      chart.update();
+    });
+  };
+  window.addEventListener("themechange", syncChartTheme);
+  syncChartTheme();
+</script>
+{% endblock %}

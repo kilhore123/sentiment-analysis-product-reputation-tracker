@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Overview | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div>
+    <p class="eyebrow">YOUR WORKSPACE</p>
+    <h1>Good to see you, {{ user.username }}.</h1>
+    <p class="page-subtitle">Understand how people feel about the products you track.</p>
+  </div>
+  <a class="button button-primary" href="#analyze">＋ <span>Analyze a product</span></a>
+</section>
+
+<section class="metric-grid" aria-label="Workspace overview">
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-violet">◇</span><span class="metric-caption">TRACKING</span></div>
+    <p class="metric-value">{{ overview.product_count }}</p><p class="metric-label">Products analyzed</p>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-blue">▤</span><span class="metric-caption">ALL TIME</span></div>
+    <p class="metric-value">{{ overview.total_reviews }}</p><p class="metric-label">Reviews analyzed</p>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-green">↗</span><span class="metric-caption">REPUTATION</span></div>
+    <p class="metric-value">{{ overview.reputation_score|default_if_none:"—" }}</p><p class="metric-label">Weighted score <span class="metric-hint">0 to 100</span></p>
+  </article>
+  <article class="metric-card">
+    <div class="metric-top"><span class="metric-icon icon-amber">♥</span><span class="metric-caption">POSITIVE</span></div>
+    <p class="metric-value">{{ overview.positive_count }}</p><p class="metric-label">Positive reviews</p>
+  </article>
+</section>
+<p class="comparison-note reputation-formula-note">The bundled review feed and training examples are synthetic demo data, not verified marketplace reviews. The reputation score weights newer reviews more heavily.</p>
+
+<div class="workspace-grid">
+  <section class="panel analyze-panel" id="analyze">
+    <div class="panel-heading">
+      <div><p class="eyebrow">GET STARTED</p><h2>Analyze a product</h2></div>
+      <span class="heading-sparkle" aria-hidden="true">✳</span>
+    </div>
+    <p class="section-description">Bring customer feedback together and turn it into a clear sentiment snapshot.</p>
+    <form method="post" class="analyze-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="form-field{% if field.name == 'pasted' %} field-reviews{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button class="button button-primary submit-button" type="submit">
+        <span>Scrape &amp; analyze</span><span aria-hidden="true">→</span>
+      </button>
+      <p class="privacy-note"><span aria-hidden="true">●</span> Your analyses are private to your account.</p>
+    </form>
+  </section>
+
+  <section class="panel products-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">YOUR LIBRARY</p><h2>Recent products</h2></div>
+      <span class="count-pill">{{ overview.product_count }} total</span>
+    </div>
+    <div class="product-list">
+      {% for product in products %}
+      <a class="product-row" href="{% url 'dashboard' product.pk %}">
+        <span class="product-avatar">{{ product.name|first|upper }}</span>
+        <span class="product-info">
+          <strong>{{ product.name }}</strong>
+          <small>{{ product.review_count }} review{{ product.review_count|pluralize }} · Reputation {{ product.reputation_score|default_if_none:"—" }} / 100</small>
+          {% if product.review_count %}
+          <span class="mini-progress"><span style="width:{% widthratio product.positive_count product.review_count 100 %}%"></span></span>
+          {% endif %}
+        </span>
+        <span class="product-arrow" aria-hidden="true">↗</span>
+      </a>
+      {% empty %}
+      <div class="empty-state">
+        <span class="empty-illustration" aria-hidden="true">✳</span>
+        <strong>Your product list starts here</strong>
+        <p>Analyze your first product to see its reviews and sentiment insights.</p>
+        <a href="#analyze">Start an analysis <span aria-hidden="true">→</span></a>
+      </div>
+      {% endfor %}
+    </div>
+    {% if products %}
+      <p class="library-note">Showing your 8 most recently analyzed products.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

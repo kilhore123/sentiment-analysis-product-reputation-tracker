@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Alerts | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">REPUTATION MONITORING</p>
+    <h1>Sentiment alerts</h1>
+    <p class="page-subtitle">Spot products where negative feedback has crossed your threshold.</p>
+  </div>
+  <span class="count-pill">{{ alert_total }} active</span>
+</section>
+
+<section class="panel alert-settings">
+  <div>
+    <p class="eyebrow">YOUR ALERT RULE</p>
+    <h2>Negative review threshold</h2>
+    <p>Alert when at least {{ minimum_reviews }} reviews have been analyzed and the negative share reaches your chosen level.</p>
+  </div>
+  <form method="post" class="threshold-form">
+    {% csrf_token %}
+    <div class="form-field">
+      <label for="{{ form.negative_threshold.id_for_label }}">{{ form.negative_threshold.label }}</label>
+      <div class="threshold-input">{{ form.negative_threshold }}<span>%</span></div>
+      {% if form.negative_threshold.errors %}<div class="field-error">{{ form.negative_threshold.errors }}</div>{% endif %}
+    </div>
+    <button class="button button-primary" type="submit">Save threshold</button>
+  </form>
+</section>
+
+<section class="alert-list">
+  {% for product in active_alerts %}
+    <article class="panel alert-card">
+      <span class="alert-indicator" aria-hidden="true">!</span>
+      <div class="alert-copy">
+        <p class="eyebrow">NEGATIVE SENTIMENT ABOVE {{ threshold }}%</p>
+        <h2><a href="{% url 'dashboard' product.pk %}">{{ product.name }}</a></h2>
+        <p>{{ product.negative_count }} of {{ product.review_count }} reviews are negative. Review this product’s recent feedback.</p>
+      </div>
+      <div class="alert-stat"><strong>{{ product.negative_share }}%</strong><span>negative</span></div>
+    </article>
+  {% endfor %}
+  {% for product in reputation_alerts %}
+    <article class="panel alert-card">
+      <span class="alert-indicator" aria-hidden="true">!</span>
+      <div class="alert-copy">
+        <p class="eyebrow">LOW REPUTATION SCORE</p>
+        <h2><a href="{% url 'dashboard' product.pk %}">{{ product.name }}</a></h2>
+        <p>The recency-weighted score is below 35/100. Check the latest negative feedback.</p>
+      </div>
+      <div class="alert-stat"><strong>{{ product.reputation_score }}</strong><span>out of 100</span></div>
+    </article>
+  {% endfor %}
+  {% if not active_alerts and not reputation_alerts %}
+    <section class="panel empty-state alerts-empty">
+      <span class="empty-illustration" aria-hidden="true">✓</span>
+      <strong>No products have crossed your threshold</strong>
+      <p>We check products with at least {{ minimum_reviews }} reviews against your {{ threshold }}% negative-review threshold. This page updates as new analyses are added.</p>
+      <a href="{% url 'products' %}">View your products <span aria-hidden="true">→</span></a>
+    </section>
+  {% endif %}
+</section>
+<p class="alert-footnote">These are in-app, current-state alerts; email notifications and historical alert acknowledgements are not enabled.</p>
+{% endblock %}

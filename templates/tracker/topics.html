@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Topics &amp; insights | {{ product.name }} | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<div class="crumb-row">
+  <a class="back-link" href="{% url 'dashboard' product.pk %}"><span aria-hidden="true">←</span> {{ product.name }} insights</a>
+  <span class="crumb-date">Aspect overview</span>
+</div>
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">TOPICS &amp; INSIGHTS</p>
+    <h1>What customers mention</h1>
+    <p class="page-subtitle">Review themes and sentiment for {{ product.name }}.</p>
+  </div>
+  <a class="button button-secondary" href="{% url 'export' product.pk %}">Export reviews <span aria-hidden="true">↓</span></a>
+</section>
+
+<section class="insight-summary-grid">
+  <article class="metric-card"><span class="metric-caption">REVIEWS ANALYZED</span><p class="metric-value">{{ insights.review_count }}</p><p class="metric-label">Available for topic analysis</p></article>
+  <article class="metric-card"><span class="metric-caption">REVIEWS WITH TOPICS</span><p class="metric-value">{{ insights.classified_count }}</p><p class="metric-label">Matched at least one topic</p></article>
+  <article class="metric-card"><span class="metric-caption">TOPICS FOUND</span><p class="metric-value">{{ insights.aspects|length }}</p><p class="metric-label">Across customer feedback</p></article>
+</section>
+
+<section class="panel topics-panel">
+  <div class="panel-heading">
+    <div><p class="eyebrow">ASPECT BREAKDOWN</p><h2>Sentiment by topic</h2></div>
+    <span class="count-pill">Keyword matched</span>
+  </div>
+  <p class="method-note">Topics are identified with a transparent keyword-based method. Each matching review contributes its existing overall sentiment score, so topic sentiment is an estimate—not phrase-level sentiment analysis.</p>
+  {% for aspect in insights.aspects %}
+    <article class="aspect-row">
+      <div class="aspect-heading">
+        <div><h3>{{ aspect.name }}</h3><span>{{ aspect.mentions }} mention{{ aspect.mentions|pluralize }} · avg. polarity {% if aspect.average_polarity > 0 %}+{% endif %}{{ aspect.average_polarity }}</span></div>
+        <span class="aspect-score">{% if aspect.average_polarity > 0 %}+{% endif %}{{ aspect.average_polarity }}</span>
+      </div>
+      <div class="aspect-bar" role="img" aria-label="{{ aspect.positive }} positive, {{ aspect.neutral }} neutral and {{ aspect.negative }} negative mentions">
+        {% if aspect.positive %}<span class="aspect-positive" style="width:{% widthratio aspect.positive aspect.mentions 100 %}%"></span>{% endif %}
+        {% if aspect.neutral %}<span class="aspect-neutral" style="width:{% widthratio aspect.neutral aspect.mentions 100 %}%"></span>{% endif %}
+        {% if aspect.negative %}<span class="aspect-negative" style="width:{% widthratio aspect.negative aspect.mentions 100 %}%"></span>{% endif %}
+      </div>
+      <div class="aspect-legend">
+        <span class="positive-text">{{ aspect.positive }} positive</span>
+        <span class="neutral-text">{{ aspect.neutral }} neutral</span>
+        <span class="negative-text">{{ aspect.negative }} negative</span>
+      </div>
+      {% if aspect.negative_examples %}
+        <div class="aspect-examples">
+          <strong>Negative feedback mentioning this topic</strong>
+          {% for example in aspect.negative_examples %}<p>“{{ example|truncatechars:180 }}”</p>{% endfor %}
+        </div>
+      {% endif %}
+    </article>
+  {% empty %}
+    <div class="empty-state topics-empty">
+      <span class="empty-illustration" aria-hidden="true">✳</span>
+      <strong>{% if insights.review_count %}No known topics found{% else %}No reviews to analyze yet{% endif %}</strong>
+      <p>{% if insights.review_count %}Try importing reviews that mention product quality, price, delivery, battery, design, or customer support.{% else %}Add reviews to this product to uncover common customer topics.{% endif %}</p>
+    </div>
+  {% endfor %}
+</section>
+{% endblock %}

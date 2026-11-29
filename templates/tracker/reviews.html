@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Reviews | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">CUSTOMER VOICE</p>
+    <h1>Reviews</h1>
+    <p class="page-subtitle">Search and filter the feedback behind your product insights.</p>
+  </div>
+  <span class="count-pill">{{ review_total }} review{{ review_total|pluralize }}</span>
+</section>
+
+<section class="panel directory-panel">
+  <form method="get" class="review-filters">
+    <label class="review-search">
+      <span class="visually-hidden">Search review text</span>
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input name="q" type="search" value="{{ query }}" placeholder="Search review text...">
+    </label>
+    <label class="filter-select">
+      <span class="visually-hidden">Filter by sentiment</span>
+      <select name="sentiment">
+        <option value="">All sentiments</option>
+        <option value="Positive"{% if sentiment == "Positive" %} selected{% endif %}>Positive</option>
+        <option value="Neutral"{% if sentiment == "Neutral" %} selected{% endif %}>Neutral</option>
+        <option value="Negative"{% if sentiment == "Negative" %} selected{% endif %}>Negative</option>
+      </select>
+    </label>
+    <label class="filter-select product-filter">
+      <span class="visually-hidden">Filter by product</span>
+      <select name="product">
+        <option value="">All products</option>
+        {% for product in products %}
+          <option value="{{ product.pk }}"{% if product.pk|stringformat:"s" == selected_product %} selected{% endif %}>{{ product.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="button button-primary filter-button" type="submit">Apply filters</button>
+    {% if query or sentiment or selected_product %}<a class="clear-filters" href="{% url 'reviews' %}">Clear</a>{% endif %}
+  </form>
+
+  {% for review in page_obj %}
+    <article class="all-review-row">
+      <span class="review-bullet bullet-{% if review.label == 'Positive' %}positive{% elif review.label == 'Negative' %}negative{% else %}neutral{% endif %}"></span>
+      <div class="all-review-copy">
+        <p>{{ review.text }}</p>
+        <div class="review-meta">
+          <a href="{% url 'dashboard' review.product.pk %}">{{ review.product.name }}</a>
+          <span>{{ review.created_at|date:"M j, Y · g:i A" }}</span>
+          <span>{{ review.source|title }} source</span>
+        </div>
+      </div>
+      <div class="review-result">
+        <span class="sentiment-badge badge-{{ review.label|lower }}">{{ review.label }}</span>
+        <small>{% if review.sentiment_result.polarity_score > 0 %}+{% endif %}{{ review.sentiment_result.polarity_score|floatformat:2 }} · {{ review.sentiment_result.confidence_pct|floatformat:1 }}%</small>
+      </div>
+    </article>
+  {% empty %}
+    <div class="empty-state directory-empty">
+      <span class="empty-illustration" aria-hidden="true">✳</span>
+      <strong>{% if query or sentiment or selected_product %}No reviews match these filters{% else %}No reviews yet{% endif %}</strong>
+      <p>{% if query or sentiment or selected_product %}Change your search or filters to see more customer feedback.{% else %}Reviews from your product analyses will appear here.{% endif %}</p>
+      {% if query or sentiment or selected_product %}<a href="{% url 'reviews' %}">Clear filters <span aria-hidden="true">→</span></a>
+      {% else %}<a href="{% url 'search' %}#analyze">Analyze a product <span aria-hidden="true">→</span></a>{% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% include "tracker/_pagination.html" %}
+{% endblock %}

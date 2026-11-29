@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Manage account | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">PERSONAL SETTINGS</p>
+    <h1>Manage account</h1>
+    <p class="page-subtitle">Update your profile information and keep your password secure.</p>
+  </div>
+</section>
+
+<div class="account-settings-grid">
+  <section class="panel account-settings-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">PROFILE</p><h2>Personal information</h2></div>
+      <span class="heading-sparkle" aria-hidden="true">{{ user.username|first|upper }}</span>
+    </div>
+    <p class="section-description">These details belong to your account. You can only edit your own profile.</p>
+    <form method="post" class="account-form">
+      {% csrf_token %}
+      <input type="hidden" name="form_type" value="profile">
+      {% if profile_form.non_field_errors %}<div class="form-errors">{{ profile_form.non_field_errors }}</div>{% endif %}
+      {% for field in profile_form %}
+        <div class="form-field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}
+          {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button class="button button-primary submit-button" type="submit">Save profile <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+
+  <section class="panel account-settings-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">SECURITY</p><h2>Change password</h2></div>
+      <span class="heading-sparkle" aria-hidden="true">⌑</span>
+    </div>
+    <p class="section-description">Enter your current password, then choose and confirm a new one. You’ll stay signed in after changing it.</p>
+    <form method="post" class="account-form">
+      {% csrf_token %}
+      <input type="hidden" name="form_type" value="password">
+      {% if password_form.non_field_errors %}<div class="form-errors">{{ password_form.non_field_errors }}</div>{% endif %}
+      {% for field in password_form %}
+        <div class="form-field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small class="field-help">{{ field.help_text|safe }}</small>{% endif %}
+          {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button class="button button-primary submit-button" type="submit">Update password <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+</div>
+{% endblock %}

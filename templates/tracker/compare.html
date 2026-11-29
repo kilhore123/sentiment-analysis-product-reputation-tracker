@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Compare products | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">BENCHMARKING</p>
+    <h1>Compare products</h1>
+    <p class="page-subtitle">See how customer sentiment differs across your products.</p>
+  </div>
+</section>
+
+<section class="panel compare-picker">
+  <form method="get">
+    <label for="compare-products">Choose up to 4 products</label>
+    <select id="compare-products" name="products" multiple size="4">
+      {% for option in product_options %}
+        <option value="{{ option.product.pk }}"{% if option.selected %} selected{% endif %}>{{ option.product.name }}</option>
+      {% endfor %}
+    </select>
+    <div class="compare-picker-footer">
+      <small>Select products using Ctrl (Windows/Linux) or Command (Mac). Only your products are available.</small>
+      <button class="button button-primary" type="submit">Compare selected</button>
+    </div>
+  </form>
+</section>
+
+{% if too_many_selected %}
+  <div class="inline-notice">The comparison is limited to the first 4 selected products.</div>
+{% endif %}
+
+{% if selected_products %}
+  <section class="panel comparison-panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">SIDE-BY-SIDE VIEW</p><h2>Sentiment comparison</h2></div>
+      <span class="count-pill">{{ selected_products|length }} product{{ selected_products|length|pluralize }}</span>
+    </div>
+    <div class="comparison-chart"><canvas id="comparison-chart" role="img" aria-label="Stacked bar chart comparing positive, neutral and negative review counts"></canvas></div>
+    <div class="comparison-table-wrap">
+      <table class="comparison-table">
+        <thead><tr><th>Product</th><th>Reviews</th><th>Reputation / 100</th><th>Avg. polarity</th><th>Positive</th><th>Neutral</th><th>Negative</th></tr></thead>
+        <tbody>
+          {% for product in selected_products %}
+          <tr>
+            <th><a href="{% url 'dashboard' product.pk %}">{{ product.name }}</a></th>
+            <td>{{ product.review_count }}</td>
+            <td>{{ product.reputation_score|default_if_none:"—" }}</td>
+            <td>{% if product.average_polarity > 0 %}+{% endif %}{{ product.average_polarity|floatformat:3|default_if_none:"—" }}</td>
+            <td><span class="comparison-value positive-text">{{ product.positive_count }} <small>{% if product.review_count %}{% widthratio product.positive_count product.review_count 100 %}%{% endif %}</small></span></td>
+            <td><span class="comparison-value neutral-text">{{ product.neutral_count }} <small>{% if product.review_count %}{% widthratio product.neutral_count product.review_count 100 %}%{% endif %}</small></span></td>
+            <td><span class="comparison-value negative-text">{{ product.negative_count }} <small>{% if product.review_count %}{% widthratio product.negative_count product.review_count 100 %}%{% endif %}</small></span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="comparison-note">Polarity ranges from −1 (most negative) to +1 (most positive). Sentiment shares are calculated from each product’s analyzed reviews.</p>
+  </section>
+{% else %}
+  <section class="panel empty-state compare-empty">
+    <span class="empty-illustration" aria-hidden="true">⇄</span>
+    <strong>Choose products to compare</strong>
+    <p>Select at least one product above to see its sentiment distribution and benchmark it against others.</p>
+  </section>
+{% endif %}
+
+{{ chart_data|json_script:"comparison-data" }}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const comparisonData = JSON.parse(document.getElementById("comparison-data").textContent);
+  if (comparisonData.length) {
+    const comparisonChart = new Chart(document.getElementById("comparison-chart"), {
+      type: "bar",
+      data: {
+        labels: comparisonData.map(item => item.name),
+        datasets: [
+          { label: "Positive", data: comparisonData.map(item => item.positive), backgroundColor: "#18a77a" },
+          { label: "Neutral", data: comparisonData.map(item => item.neutral), backgroundColor: "#e9ab37" },
+          { label: "Negative", data: comparisonData.map(item => item.negative), backgroundColor: "#e56b72" }
+        ]
+      },
+      options: {
+        indexAxis: "y",
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, beginAtZero: true, border: { display: false }, grid: { color: document.documentElement.dataset.theme === "dark" ? "#34414f" : "#edf1f4" }, ticks: { precision: 0, color: document.documentElement.dataset.theme === "dark" ? "#a0afbd" : "#8995a5" } },
+          y: { stacked: true, border: { display: false }, grid: { display: false }, ticks: { color: document.documentElement.dataset.theme === "dark" ? "#a0afbd" : "#8995a5" } }
+        },
+        plugins: { tooltip: { mode: "index", intersect: false } }
+      }
+    });
+    window.addEventListener("themechange", ({ detail }) => {
+      const dark = detail.theme === "dark";
+      comparisonChart.options.scales.x.grid.color = dark ? "#34414f" : "#edf1f4";
+      comparisonChart.options.scales.x.ticks.color = dark ? "#a0afbd" : "#8995a5";
+      comparisonChart.options.scales.y.ticks.color = dark ? "#a0afbd" : "#8995a5";
+      comparisonChart.update();
+    });
+  }
+</script>
+{% endblock %}

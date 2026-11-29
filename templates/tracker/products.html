@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Products | Sentiment Analysis &amp; Product Reputation Tracker{% endblock %}
+{% block content %}
+<section class="section-page-header">
+  <div>
+    <p class="eyebrow">YOUR CATALOG</p>
+    <h1>Products</h1>
+    <p class="page-subtitle">Manage the products you’ve analyzed and revisit their insights.</p>
+  </div>
+  <a class="button button-primary" href="{% url 'search' %}#analyze"><span aria-hidden="true">＋</span> Analyze a product</a>
+</section>
+
+<section class="panel directory-panel">
+  <div class="directory-toolbar">
+    <form method="get" class="directory-search">
+      <label class="visually-hidden" for="product-search">Search products</label>
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input id="product-search" name="q" type="search" value="{{ query }}" placeholder="Search products...">
+      {% if query %}<a class="clear-search" href="{% url 'products' %}">Clear</a>{% endif %}
+    </form>
+    <span class="result-count">{{ product_total }} product{{ product_total|pluralize }}</span>
+  </div>
+
+  {% for product in page_obj %}
+    <a class="directory-row" href="{% url 'dashboard' product.pk %}">
+      <span class="product-avatar">{{ product.name|first|upper }}</span>
+      <span class="directory-product-info">
+        <strong>{{ product.name }}</strong>
+        <small>{{ product.category }} · Added {{ product.created_at|date:"M j, Y" }}{% if product.url %} · Source page connected{% endif %}</small>
+      </span>
+      <span class="directory-stat"><strong>{{ product.review_count }}</strong><small>reviews</small></span>
+      <span class="directory-stat"><strong>{{ product.reputation_score|default_if_none:"—" }}</strong><small>reputation / 100</small></span>
+      {% if product.review_count %}
+        <span class="directory-share"><span class="mini-progress"><span style="width:{% widthratio product.positive_count product.review_count 100 %}%"></span></span><small>{% widthratio product.positive_count product.review_count 100 %}% positive</small></span>
+      {% else %}
+        <span class="directory-share"><small>No review data</small></span>
+      {% endif %}
+      <span class="product-arrow" aria-hidden="true">↗</span>
+    </a>
+  {% empty %}
+    <div class="empty-state directory-empty">
+      <span class="empty-illustration" aria-hidden="true">✳</span>
+      <strong>{% if query %}No matching products{% else %}Your catalog is empty{% endif %}</strong>
+      <p>{% if query %}Try a different product name or clear your search.{% else %}Analyze a product to build your catalog and start tracking customer sentiment.{% endif %}</p>
+      {% if query %}<a href="{% url 'products' %}">Clear search <span aria-hidden="true">→</span></a>
+      {% else %}<a href="{% url 'search' %}#analyze">Analyze your first product <span aria-hidden="true">→</span></a>{% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% include "tracker/_pagination.html" %}
+{% endblock %}
